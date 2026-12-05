@@ -1,0 +1,13 @@
+{
+  "model_id": "wdbc-v1",
+  "model_uri": "models:/ModelForge-WDBC-MLP/1",
+  "predictions": [
+    {
+      "label": "benign",
+      "probabilities": {
+        "benign": 0.9996576905250549,
+        "malignant": 0.0003423097659833729
+      }
+    }
+  ]
+}

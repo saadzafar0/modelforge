@@ -1,6 +1,6 @@
 # ModelForge
 
-ModelForge searches for small neural-network architectures for tabular classification. Deliverable 1 provides a reproducible CPU pipeline from dataset ingestion to evaluation and remote model registration. The later platform will add a dashboard, API, deployment, and monitoring.
+ModelForge searches for small neural-network architectures for tabular classification. Deliverable 1 provides a reproducible CPU pipeline from dataset ingestion to evaluation and remote model registration. Deliverable 2 adds a local CSV training and serving platform with a dashboard, API, and monitoring.
 
 - [GitHub repository](https://github.com/saadzafar0/modelforge)
 - [DagsHub repository and data storage](https://dagshub.com/saadzafar0/modelforge)
@@ -8,6 +8,20 @@ ModelForge searches for small neural-network architectures for tabular classific
 - [Four-page Deliverable 1 submission PDF](submission/deliverable_1/ModelForge_Deliverable_1.pdf)
 - [Required screenshots and evidence](screenshots/deleiverable_1/README.md)
 - [Deliverable checklist](docs/deliverables/deliverable_1_checklist.md)
+
+## Run the local platform
+
+1. Install Docker with Compose on a Linux x86-64 host and copy `.env.example` to `.env`.
+2. Set `MODELFORGE_DAGSHUB_TOKEN` to your contributor token and `MLFLOW_TRACKING_USERNAME` to your DagsHub username. The Docker worker restores the pinned Wisconsin benchmark and uses DagsHub to version uploaded data and track new training runs.
+3. Run `docker compose up --build`. Open the [dashboard](http://127.0.0.1:8501), [API docs](http://127.0.0.1:8000/docs), or [Prometheus](http://127.0.0.1:9090).
+
+On Linux hosts where the Docker daemon cannot create bridge interfaces, use `docker compose -f docker-compose.yml -f docker-compose.host.yml up --build`. This fallback uses the default loopback ports 8000, 8501, and 9090.
+
+In the dashboard, upload a labeled CSV, select a target and optional ID columns to exclude, and wait for the DVC revision to become ready. Queue training, then compare the baseline and NAS candidates and activate one. Predict from a form or a CSV whose headers match the active model. After a drift alert, upload a new labeled revision and queue retraining. Activation and rollback are explicit.
+
+The app binds to loopback for a single local operator. API liveness is available at `/live`; `/health` returns HTTP 503 until a verified model is active. Once a model is cached, prediction and rollback use the local volume. Keep the state volume to retain dataset pointers, jobs, and verified models. Use `docker compose logs worker` for benchmark and job startup issues.
+
+See the [API guide](services/api/README.md), [architecture diagram](docs/architecture/overview.md), and [Deliverable 2 evidence](submission/deliverable_2/README.md). The Phase 1 CLI instructions below reproduce the original benchmark.
 
 ## Dataset and experiment
 
@@ -127,9 +141,10 @@ src/modelforge/
   evaluation/       metrics, figures, model comparison
   tracking/         registry and hosted artifact verification
   utils/            shared configuration and execution helpers
-  pipeline.py       DVC/CLI entry point
-apps/dashboard/     later web interface
-services/api/       later FastAPI service
+  platform/         CSV training worker, REST API, monitoring, and local state
+  pipeline.py       Phase 1 DVC/CLI entry point
+apps/dashboard/     Streamlit web interface
+services/api/       FastAPI contract and usage
 infra/aws/          later EC2/Docker deployment
 configs/            report metadata and team roster
 scripts/
@@ -164,4 +179,4 @@ Wolberg, W., Mangasarian, O., Street, N., & Street, W. (1993). *Breast Cancer Wi
 - Sarem Waheed — 23l-0885
 - Mamoon Chishti — 23l-6050
 
-Docker, REST APIs, AWS deployment, monitoring, and the dashboard are later milestones.
+Cloud deployment and public endpoint evidence belong to the hosting milestone.

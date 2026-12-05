@@ -42,12 +42,25 @@ flowchart TD
   baseline -. run logs .-> mlflow
 ```
 
-## Reserved for the complete platform
+## Deliverable 2 local platform
 
-`services/api/` will expose dataset submission, training-job management, model selection, and prediction. It will call the ML modules rather than duplicate training logic. Long-running jobs should execute outside request handlers, with one training job at a time.
+```mermaid
+flowchart LR
+  operator[Local operator] --> dashboard[Streamlit dashboard]
+  dashboard --> api[FastAPI: inference and job control]
+  api <--> state[(SQLite and cached artifacts)]
+  worker[Sequential CPU training worker] <--> state
+  worker <--> dvc[(DagsHub DVC storage)]
+  worker <--> registry[(DagsHub MLflow runs and registry)]
+  api --> metrics[Prometheus scrape endpoint]
+  prometheus[Prometheus] --> metrics
+  dashboard --> prometheus
+  git[GitHub push or pull request] --> ci[Lint, pytest and Docker smoke checks]
+  ci --> ghcr[GHCR images from main]
+```
 
-`apps/dashboard/` will provide dataset upload, job progress, model comparison, and deployment status. It will consume API responses; it will not load training code in the browser.
+The API validates the CSV and records a pending revision. The worker pushes the DVC object and records its hash before accepting a job. It fits preprocessing on training data, trains both models, and verifies both downloaded registry artifacts against their held-out predictions. Each candidate retains the original data hash, DVC pointer, split indexes, settings, preprocessing, and label schema. The API activates a cached version after a local prediction probe and keeps an activation history for rollback.
 
-`infra/aws/` will contain the later EC2, Docker Compose, environment, and deployment setup. Controlled model promotion, drift monitoring, and retraining are later work. These directories currently document boundaries; they do not claim to provide working services or cloud deployment.
+The app serves a single active task at a time. Promotions create fresh drift windows. Windows retain aggregate feature and prediction distributions, and Prometheus records request counts, status codes, and duration buckets. The dashboard can queue a retraining job using a compatible labeled revision after a drift alert.
 
-The original proposal and assignment remain in `docs/`. Setup instructions are in `docs/setup/`, and milestone requirements are in `docs/deliverables/`.
+Docker Compose runs the API, worker, dashboard, and Prometheus. The worker alone receives the DagsHub token. GitHub Actions checks the same stack and publishes the backend and dashboard images tagged with the commit SHA. Cloud deployment belongs to the hosting milestone.
