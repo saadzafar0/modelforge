@@ -5,18 +5,19 @@ services:
       network: host
     network_mode: host
     ports: !reset []
+    environment:
+      MODELFORGE_PROMETHEUS_URL: http://127.0.0.1:9090
     command: ["uvicorn", "modelforge.platform.api:app", "--host", "127.0.0.1", "--port", "8000"]
   worker:
     network_mode: host
-  dashboard:
+  frontend:
     build:
       network: host
     network_mode: host
     ports: !reset []
     environment:
       MODELFORGE_API_URL: http://127.0.0.1:8000
-      MODELFORGE_PROMETHEUS_URL: http://127.0.0.1:9090
-    command: ["streamlit", "run", "app.py", "--server.address=127.0.0.1", "--server.headless=true", "--server.maxUploadSize=10", "--browser.gatherUsageStats=false"]
+      HOSTNAME: 127.0.0.1
   prometheus:
     network_mode: host
     ports: !reset []

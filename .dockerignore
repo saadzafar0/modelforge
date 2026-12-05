@@ -1,8 +1,4 @@
 **
-!Dockerfile
-!backend/
-!backend/requirements.txt
-!requirements-dashboard.txt
 !pyproject.toml
 !params.yaml
 !dvc.yaml
@@ -14,10 +10,10 @@
 !reports/tracking/registry.json
 !reports/metrics/
 !reports/metrics/nas.json
+!backend/
+!backend/Dockerfile
+!backend/requirements.txt
 !backend/src/
 !backend/src/**
-!apps/
-!apps/dashboard/
-!apps/dashboard/app.py
 **/__pycache__/
 **/*.pyc

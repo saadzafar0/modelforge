@@ -22,3 +22,7 @@ reports/.work/
 /.modelforge/
 /.ruff_cache/
 /submission/deliverable_2/*.zip
+/frontend/node_modules/
+/frontend/.next/
+/frontend/*.tsbuildinfo
+/frontend/next-env.d.ts

@@ -1,5 +1,8 @@
 # Deliverable 2
 
+These captures document the original Deliverable 2 stack. The current
+[frontend](../../frontend/README.md) is served by Next.js.
+
 Run `python scripts/reports/build_submission_2.py` from the repository root.
 It uses ReportLab and Graphviz to build the PDF and ZIP. Leave the evidence
 directory empty until a check has actually run, or add the real screenshots

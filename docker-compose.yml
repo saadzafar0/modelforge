@@ -4,9 +4,11 @@ services:
     image: modelforge-backend:local
     build:
       context: .
-      target: backend
+      dockerfile: backend/Dockerfile
     ports:
       - "127.0.0.1:${MODELFORGE_API_PORT:-8000}:8000"
+    environment:
+      MODELFORGE_PROMETHEUS_URL: http://prometheus:9090
     volumes:
       - state:/state
     healthcheck:
@@ -29,20 +31,23 @@ services:
     volumes:
       - state:/state
     restart: unless-stopped
-  dashboard:
-    image: modelforge-dashboard:local
+  frontend:
+    image: modelforge-frontend:local
     build:
-      context: .
-      target: dashboard
+      context: frontend
     environment:
       MODELFORGE_API_URL: http://api:8000
-      MODELFORGE_PROMETHEUS_URL: http://prometheus:9090
     ports:
-      - "127.0.0.1:${MODELFORGE_DASHBOARD_PORT:-8501}:8501"
+      - "127.0.0.1:${MODELFORGE_FRONTEND_PORT:-3000}:3000"
     depends_on:
       api:
         condition: service_healthy
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
   prometheus:
     image: prom/prometheus:v3.7.3
     command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus", "--storage.tsdb.retention.time=7d"]

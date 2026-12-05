@@ -6,13 +6,13 @@ The repository separates the reusable ML core from platform interfaces and gener
 
 | Location | Responsibility |
 | --- | --- |
-| `src/modelforge/data/` | Source ingestion, checksum verification, validation, and preprocessing. |
-| `src/modelforge/models/` | PyTorch MLP blocks, checkpoint loading, and raw-feature MLflow inference. |
-| `src/modelforge/training/` | Fixed baseline training and sequential Optuna NAS. |
-| `src/modelforge/evaluation/` | Held-out metrics, latency/size measurement, comparison, and evaluation artifacts. |
-| `src/modelforge/tracking/` | Remote model registration and hosted prediction verification. |
-| `src/modelforge/utils/` | Configuration, JSON output, deterministic execution, and tracking authentication. |
-| `src/modelforge/pipeline.py` | Thin CLI entry point used by DVC. |
+| `backend/src/modelforge/data/` | Source ingestion, checksum verification, validation, and preprocessing. |
+| `backend/src/modelforge/models/` | PyTorch MLP blocks, checkpoint loading, and raw-feature MLflow inference. |
+| `backend/src/modelforge/training/` | Fixed baseline training and sequential Optuna NAS. |
+| `backend/src/modelforge/evaluation/` | Held-out metrics, latency/size measurement, comparison, and evaluation artifacts. |
+| `backend/src/modelforge/tracking/` | Remote model registration and hosted prediction verification. |
+| `backend/src/modelforge/utils/` | Configuration, JSON output, deterministic execution, and tracking authentication. |
+| `backend/src/modelforge/pipeline.py` | Thin CLI entry point used by DVC. |
 | `params.yaml` | Versioned data, split, model, search, and tracking parameters. |
 | `configs/report.yaml` | Report metadata and the supplied team roster. |
 | `scripts/evidence/` | Capture actual remote MLflow screens and the real DVC dependency graph. |
@@ -46,21 +46,21 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-  operator[Local operator] --> dashboard[Streamlit dashboard]
-  dashboard --> api[FastAPI: inference and job control]
+  operator[Local operator] --> dashboard[Next.js dashboard]
+  dashboard --> api[FastAPI: CSV validation, inference and job control]
   api <--> state[(SQLite and cached artifacts)]
   worker[Sequential CPU training worker] <--> state
   worker <--> dvc[(DagsHub DVC storage)]
   worker <--> registry[(DagsHub MLflow runs and registry)]
   api --> metrics[Prometheus scrape endpoint]
   prometheus[Prometheus] --> metrics
-  dashboard --> prometheus
+  api --> prometheus
   git[GitHub push or pull request] --> ci[Lint, pytest and Docker smoke checks]
   ci --> ghcr[GHCR images from main]
 ```
 
-The API validates the CSV and records a pending revision. The worker pushes the DVC object and records its hash before accepting a job. It fits preprocessing on training data, trains both models, and verifies both downloaded registry artifacts against their held-out predictions. Each candidate retains the original data hash, DVC pointer, split indexes, settings, preprocessing, and label schema. The API activates a cached version after a local prediction probe and keeps an activation history for rollback.
+The Next.js server forwards browser requests to FastAPI. The Python API reads CSV headers, validates training uploads and prediction batches, and records pending revisions. The worker pushes the DVC object and records its hash before accepting a job. It fits preprocessing on training data, trains both models, and verifies both downloaded registry artifacts against their held-out predictions. Each candidate retains the original data hash, DVC pointer, split indexes, settings, preprocessing, and label schema. The API activates a cached version after a local prediction probe and keeps an activation history for rollback.
 
-The app serves a single active task at a time. Promotions create fresh drift windows. Windows retain aggregate feature and prediction distributions, and Prometheus records request counts, status codes, and duration buckets. The dashboard can queue a retraining job using a compatible labeled revision after a drift alert.
+The app serves a single active task at a time. Promotions create fresh drift windows. Windows retain aggregate feature and prediction distributions, and Prometheus records request counts, status codes, and duration buckets. FastAPI queries Prometheus and supplies compatible labeled revisions to the dashboard when the operator chooses to retrain.
 
-Docker Compose runs the API, worker, dashboard, and Prometheus. The worker alone receives the DagsHub token. GitHub Actions checks the same stack and publishes the backend and dashboard images tagged with the commit SHA. Cloud deployment belongs to the hosting milestone.
+Docker Compose runs the API, worker, Next.js frontend, and Prometheus. The worker alone receives the DagsHub token. GitHub Actions checks the same stack and publishes the backend and frontend images tagged with the commit SHA. Cloud deployment belongs to the hosting milestone.

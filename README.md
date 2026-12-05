@@ -1,6 +1,6 @@
 # ModelForge
 
-ModelForge searches for small neural-network architectures for tabular classification. Deliverable 1 provides a reproducible CPU pipeline from dataset ingestion to evaluation and remote model registration. Deliverable 2 adds a local CSV training and serving platform with a dashboard, API, and monitoring.
+ModelForge searches for small neural-network architectures for tabular classification. Deliverable 1 provides a reproducible CPU pipeline from dataset ingestion to evaluation and remote model registration. Deliverable 2 adds a local CSV training and serving platform with a Next.js dashboard, FastAPI backend, and monitoring.
 
 - [GitHub repository](https://github.com/saadzafar0/modelforge)
 - [DagsHub repository and data storage](https://dagshub.com/saadzafar0/modelforge)
@@ -13,15 +13,15 @@ ModelForge searches for small neural-network architectures for tabular classific
 
 1. Install Docker with Compose on a Linux x86-64 host and copy `.env.example` to `.env`.
 2. Set `MODELFORGE_DAGSHUB_TOKEN` to your contributor token and `MLFLOW_TRACKING_USERNAME` to your DagsHub username. The Docker worker restores the pinned Wisconsin benchmark and uses DagsHub to version uploaded data and track new training runs.
-3. Run `docker compose up --build`. Open the [dashboard](http://127.0.0.1:8501), [API docs](http://127.0.0.1:8000/docs), or [Prometheus](http://127.0.0.1:9090).
+3. Run `docker compose up --build`. Open the [dashboard](http://127.0.0.1:3000), [API docs](http://127.0.0.1:8000/docs), or [Prometheus](http://127.0.0.1:9090).
 
-On Linux hosts where the Docker daemon cannot create bridge interfaces, use `docker compose -f docker-compose.yml -f docker-compose.host.yml up --build`. This fallback uses the default loopback ports 8000, 8501, and 9090.
+On Linux hosts where the Docker daemon cannot create bridge interfaces, use `docker compose -f docker-compose.yml -f docker-compose.host.yml up --build`. This fallback uses the default loopback ports 3000, 8000, and 9090.
 
 In the dashboard, upload a labeled CSV, select a target and optional ID columns to exclude, and wait for the DVC revision to become ready. Queue training, then compare the baseline and NAS candidates and activate one. Predict from a form or a CSV whose headers match the active model. After a drift alert, upload a new labeled revision and queue retraining. Activation and rollback are explicit.
 
 The app binds to loopback for a single local operator. API liveness is available at `/live`; `/health` returns HTTP 503 until a verified model is active. Once a model is cached, prediction and rollback use the local volume. Keep the state volume to retain dataset pointers, jobs, and verified models. Use `docker compose logs worker` for benchmark and job startup issues.
 
-See the [API guide](services/api/README.md), [architecture diagram](docs/architecture/overview.md), and [Deliverable 2 evidence](submission/deliverable_2/README.md). The Phase 1 CLI instructions below reproduce the original benchmark.
+See the [backend guide](backend/README.md), [frontend guide](frontend/README.md), [architecture diagram](docs/architecture/overview.md), and [original Deliverable 2 evidence](submission/deliverable_2/README.md). The Phase 1 CLI instructions below reproduce the original benchmark.
 
 ## Dataset and experiment
 
@@ -134,7 +134,7 @@ The capture script signs in to the real hosted MLflow UI using local credentials
 ## Structure
 
 ```text
-src/modelforge/
+backend/src/modelforge/
   data/             ingestion, validation, and preprocessing
   models/           PyTorch architecture, checkpoints, MLflow inference
   training/         baseline and Optuna NAS
@@ -143,8 +143,8 @@ src/modelforge/
   utils/            shared configuration and execution helpers
   platform/         CSV training worker, REST API, monitoring, and local state
   pipeline.py       Phase 1 DVC/CLI entry point
-apps/dashboard/     Streamlit web interface
-services/api/       FastAPI contract and usage
+backend/            Python package, FastAPI, worker, and service image
+frontend/           Next.js dashboard and frontend image
 infra/aws/          later EC2/Docker deployment
 configs/            report metadata and team roster
 scripts/
