@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'src'))
 os.chdir(ROOT)
 
-from modelforge.utils.common import config, read_json, write_json
+from modelforge.utils.common import config, read_json, write_json  # noqa: E402
 
 
 def main():

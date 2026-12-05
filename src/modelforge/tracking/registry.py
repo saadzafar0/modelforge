@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import mlflow
 from mlflow.exceptions import MlflowException
 import numpy as np
 import pandas as pd

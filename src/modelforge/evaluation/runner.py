@@ -6,8 +6,6 @@ import time
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
-import mlflow
-import mlflow.pyfunc
 from mlflow.models import infer_signature
 import numpy as np
 import pandas as pd

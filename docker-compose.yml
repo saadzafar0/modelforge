@@ -1,0 +1,57 @@
+name: modelforge
+services:
+  api:
+    image: modelforge-backend:local
+    build:
+      context: .
+      target: backend
+    ports:
+      - "127.0.0.1:${MODELFORGE_API_PORT:-8000}:8000"
+    volumes:
+      - state:/state
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/live', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+  worker:
+    image: modelforge-backend:local
+    depends_on:
+      api:
+        condition: service_healthy
+    command: ["python", "-m", "modelforge.platform.worker"]
+    environment:
+      MODELFORGE_DAGSHUB_TOKEN: "${MODELFORGE_DAGSHUB_TOKEN:-}"
+      MLFLOW_TRACKING_USERNAME: "${MLFLOW_TRACKING_USERNAME:-saadzafar0}"
+      MODELFORGE_BOOTSTRAP: "${MODELFORGE_BOOTSTRAP:-1}"
+    volumes:
+      - state:/state
+    restart: unless-stopped
+  dashboard:
+    image: modelforge-dashboard:local
+    build:
+      context: .
+      target: dashboard
+    environment:
+      MODELFORGE_API_URL: http://api:8000
+      MODELFORGE_PROMETHEUS_URL: http://prometheus:9090
+    ports:
+      - "127.0.0.1:${MODELFORGE_DASHBOARD_PORT:-8501}:8501"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+  prometheus:
+    image: prom/prometheus:v3.7.3
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus", "--storage.tsdb.retention.time=7d"]
+    volumes:
+      - ./infra/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - metrics:/prometheus
+    ports:
+      - "127.0.0.1:${MODELFORGE_PROMETHEUS_PORT:-9090}:9090"
+    restart: unless-stopped
+volumes:
+  state:
+  metrics:
