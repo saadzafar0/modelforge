@@ -1,4 +1,4 @@
--r requirements.in
+-r ../requirements.in
 fastapi==0.163.1
 uvicorn==0.54.0
 prometheus-client==0.23.1

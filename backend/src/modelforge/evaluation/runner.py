@@ -75,7 +75,7 @@ def evaluate(role: str) -> None:
             artifacts={'checkpoint': str(folder / 'checkpoint.pt'),
                        'preprocessor': 'data/processed/preprocessor.joblib',
                        'features': 'data/processed/features.json'},
-            code_paths=['src/modelforge'], pip_requirements='requirements.txt',
+            code_paths=['backend/src/modelforge'], pip_requirements='requirements.txt',
             signature=infer_signature(original, example_output), input_example=original,
         )
     print(f'{role}: accuracy={metrics["test_accuracy"]:.4f}, macro F1={metrics["test_macro_f1"]:.4f}')

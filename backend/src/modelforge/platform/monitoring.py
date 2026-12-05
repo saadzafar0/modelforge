@@ -2,12 +2,42 @@
 from __future__ import annotations
 
 import json
+import math
+import os
 
 import numpy as np
 import pandas as pd
+import requests
 
 WINDOW_ROWS = 200
 DRIFT_THRESHOLD = 0.20
+
+
+def service_metrics() -> dict:
+    prometheus = os.environ.get('MODELFORGE_PROMETHEUS_URL', 'http://127.0.0.1:9090').rstrip('/')
+    route = 'route=~"/predict(/csv)?"'
+    queries = {
+        'requests': f'sum(increase(modelforge_http_requests_total{{{route}}}[5m]))',
+        'errors': f'sum(increase(modelforge_http_requests_total{{{route},status=~"[45].."}}[5m]))',
+        'p95': f'histogram_quantile(0.95, sum by (le)'
+               f' (rate(modelforge_http_duration_seconds_bucket{{{route}}}[5m])))',
+    }
+    values = dict.fromkeys(queries)
+    with requests.Session() as client:
+        for name, query in queries.items():
+            try:
+                response = client.get(f'{prometheus}/api/v1/query', params={'query': query}, timeout=1)
+                response.raise_for_status()
+                series = response.json()['data']['result']
+                if series:
+                    value = float(series[0]['value'][1])
+                    values[name] = value if math.isfinite(value) else None
+            except (requests.RequestException, KeyError, IndexError, TypeError, ValueError):
+                break
+    count = values['requests']
+    p95 = values['p95']
+    return {'requests': count, 'error_rate': (values['errors'] or 0) / count if count else None,
+            'p95_latency_ms': p95 * 1000 if p95 is not None else None}
 
 
 def bucket_index(item: dict, value) -> int:

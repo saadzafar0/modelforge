@@ -12,5 +12,5 @@ requires-python = ">=3.12,<3.13"
 modelforge = "modelforge.pipeline:main"
 
 [tool.setuptools.packages.find]
-where = ["src"]
+where = ["backend/src"]
 

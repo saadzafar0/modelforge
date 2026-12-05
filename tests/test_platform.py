@@ -68,6 +68,8 @@ def test_platform_workflow(tmp_path, monkeypatch, small_config):
     monkeypatch.setenv('MODELFORGE_DVC_URL', str(remote))
     monkeypatch.setenv('MLFLOW_TRACKING_URI', uri)
     monkeypatch.delenv('MODELFORGE_DAGSHUB_TOKEN', raising=False)
+    service = {'requests': 4.0, 'error_rate': 0.25, 'p95_latency_ms': 30.0}
+    monkeypatch.setattr('modelforge.platform.api.service_metrics', lambda: service)
     previous_tracking = mlflow.get_tracking_uri()
     previous_registry = mlflow.get_registry_uri()
     mlflow.set_tracking_uri(uri)
@@ -77,6 +79,8 @@ def test_platform_workflow(tmp_path, monkeypatch, small_config):
         with TestClient(app) as client:
             assert client.get('/live').status_code == 200
             assert client.get('/health').status_code == 503
+            assert client.post('/predict/csv', content=b'amount,color\n1,red',
+                               headers={'Content-Type': 'text/csv'}).status_code == 503
             assert submit(client, b'id,x,target\n1,1,a\n2,2,b').status_code == 422
             result = submit(client, fixture_csv())
             assert result.status_code == 202, result.text
@@ -119,9 +123,18 @@ def test_platform_workflow(tmp_path, monkeypatch, small_config):
             assert len(result.json()['predictions']) == 200
             drift = client.get('/monitoring').json()
             assert any(item['name'] == 'amount' and item['alert'] for item in drift['results'])
+            assert drift['service'] == service
+            assert drift['retraining']['job_id'] == job
             metrics = client.get('/metrics').text
             assert 'modelforge_prediction_rows_total 201.0' in metrics
             assert 'route="/predict",status="422"' in metrics
+            batch = client.post('/predict/csv', content=b'color,amount\nred,8\n,',
+                                headers={'Content-Type': 'text/csv'})
+            assert batch.status_code == 200, batch.text
+            assert len(batch.json()['predictions']) == 2
+            invalid = client.post('/predict/csv', content=b'amount,color\ninf,red',
+                                  headers={'Content-Type': 'text/csv'})
+            assert invalid.status_code == 422
             assert client.post(f'/models/{main}/activate').status_code == 200
             assert client.get('/monitoring').json()['results'] is None
             assert client.post('/models/rollback').json()['id'] == baseline
@@ -132,6 +145,8 @@ def test_platform_workflow(tmp_path, monkeypatch, small_config):
             assert client.get('/health').json()['model_id'] == baseline
             revision = submit(client, fixture_csv(100), existing_dataset_id=dataset_id).json()['id']
             assert process_one(app.state.store, REPO, small_config)
+            assert [row['id'] for row in client.get(f'/datasets/{revision}/retraining-jobs').json()] == [job]
+            assert revision in {row['id'] for row in client.get('/monitoring').json()['retraining']['datasets']}
             retrain = client.post('/jobs', json={'dataset_id': revision, 'trials': 1, 'retrain_of': job})
             assert retrain.status_code == 202
             # Simulate a worker interruption before processing the next queued item.
@@ -146,9 +161,15 @@ def test_platform_workflow(tmp_path, monkeypatch, small_config):
         mlflow.set_registry_uri(previous_registry)
 
 
-def test_dashboard_compiles():
-    source = REPO / 'apps/dashboard/app.py'
-    compile(source.read_text(), str(source), 'exec')
+def test_dataset_header_inspection_is_read_only(tmp_path, small_config):
+    with TestClient(create_app(tmp_path, small_config)) as client:
+        response = client.post('/datasets/inspect', content=b'\xef\xbb\xbfid,"name, suffix",target\n1,x,a',
+                               headers={'Content-Type': 'text/csv'})
+        assert response.status_code == 200
+        assert response.json() == {'columns': ['id', 'name, suffix', 'target']}
+        assert client.post('/datasets/inspect', content=b'id,id\n1,2',
+                           headers={'Content-Type': 'text/csv'}).status_code == 422
+        assert client.get('/datasets').json() == []
 
 
 def test_platform_docker_configuration():

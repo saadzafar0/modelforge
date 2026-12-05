@@ -1,6 +1,7 @@
 **
 !Dockerfile
-!requirements-platform.txt
+!backend/
+!backend/requirements.txt
 !requirements-dashboard.txt
 !pyproject.toml
 !params.yaml
@@ -13,8 +14,8 @@
 !reports/tracking/registry.json
 !reports/metrics/
 !reports/metrics/nas.json
-!src/
-!src/**
+!backend/src/
+!backend/src/**
 !apps/
 !apps/dashboard/
 !apps/dashboard/app.py

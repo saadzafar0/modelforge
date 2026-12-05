@@ -4,13 +4,13 @@ RUN groupadd -g 10001 app && useradd -u 10001 -g app -m app
 WORKDIR /app
 
 FROM base AS backend
-COPY requirements-platform.txt ./
-RUN python -m pip install --no-cache-dir -r requirements-platform.txt
+COPY backend/requirements.txt backend/requirements.txt
+RUN python -m pip install --no-cache-dir -r backend/requirements.txt
 COPY pyproject.toml params.yaml dvc.yaml dvc.lock ./
 COPY .dvc/config .dvc/config
 COPY reports/tracking/registry.json reports/tracking/registry.json
 COPY reports/metrics/nas.json reports/metrics/nas.json
-COPY src/ src/
+COPY backend/src/ backend/src/
 RUN python -m pip install --no-deps . && install -d -o app -g app /state
 ENV MODELFORGE_STATE_DIR=/state
 USER app

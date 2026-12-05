@@ -22,40 +22,54 @@ from modelforge.models.mlp import load_checkpoint
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 MAX_ROWS = 10_000
 MAX_FEATURES = 30
+MAX_PREDICTION_ROWS = 1_000
 
 
 class InvalidData(ValueError):
     pass
 
 
-def read_dataset(content: bytes, target: str, ignored: list[str]) -> tuple[pd.DataFrame, dict]:
+def csv_reader(content: bytes):
     if not content or len(content) > MAX_UPLOAD_BYTES:
         raise InvalidData('Upload a nonempty UTF-8 CSV of at most 10 MiB.')
     try:
         reader = csv.reader(io.StringIO(content.decode('utf-8-sig'), newline=''), strict=True)
         columns = next(reader, [])
-        if not columns or any(not name.strip() or '\x00' in name for name in columns):
-            raise InvalidData('All CSV headers must have names.')
-        if len(columns) != len(set(columns)):
-            raise InvalidData('CSV headers must be unique.')
-        if target not in columns or target in ignored or set(ignored) - set(columns):
-            raise InvalidData('Choose an existing target and valid feature exclusions.')
-        features = [name for name in columns if name != target and name not in ignored]
-        if not 1 <= len(features) <= MAX_FEATURES:
-            raise InvalidData('Include between 1 and 30 features after excluding the target and IDs.')
+    except (UnicodeDecodeError, csv.Error) as exc:
+        raise InvalidData('The file must be a well-formed UTF-8 CSV.') from exc
+    if not columns or any(not name.strip() or '\x00' in name for name in columns):
+        raise InvalidData('All CSV headers must have names.')
+    if len(columns) != len(set(columns)):
+        raise InvalidData('CSV headers must be unique.')
+    return columns, reader
+
+
+def csv_rows(reader, width: int, limit: int):
+    try:
         rows = []
         for row in reader:
             if not row:
                 continue
-            if len(row) != len(columns) or any('\x00' in value for value in row):
+            if len(row) != width or any('\x00' in value for value in row):
                 raise InvalidData(f'Malformed CSV row at line {reader.line_num}.')
-            if len(rows) == MAX_ROWS:
-                raise InvalidData('CSV uploads support at most 10,000 rows.')
+            if len(rows) == limit:
+                raise InvalidData(f'This CSV supports at most {limit:,} rows.')
             rows.append(row)
-    except (UnicodeDecodeError, csv.Error) as exc:
+    except csv.Error as exc:
         raise InvalidData('The file must be a well-formed UTF-8 CSV.') from exc
     if not rows:
         raise InvalidData('The CSV has no records.')
+    return rows
+
+
+def read_dataset(content: bytes, target: str, ignored: list[str]) -> tuple[pd.DataFrame, dict]:
+    columns, reader = csv_reader(content)
+    if target not in columns or target in ignored or set(ignored) - set(columns):
+        raise InvalidData('Choose an existing target and valid feature exclusions.')
+    features = [name for name in columns if name != target and name not in ignored]
+    if not 1 <= len(features) <= MAX_FEATURES:
+        raise InvalidData('Include between 1 and 30 features after excluding the target and IDs.')
+    rows = csv_rows(reader, len(columns), MAX_ROWS)
 
     frame = pd.DataFrame(rows, columns=columns)
     labels = frame[target].str.strip()
@@ -123,6 +137,24 @@ def prepare(frame: pd.DataFrame, schema: dict, cfg: dict, output: Path):
         np.savez_compressed(output / f'{name}.npz', X=matrix, y=labels[indexes], rows=indexes)
     joblib.dump(transform, output / 'preprocessor.joblib')
     return splits, transform.transform(frame.iloc[splits['train'][:1]][names]).shape[1]
+
+
+def prediction_csv(content: bytes, schema: dict) -> list[dict]:
+    columns, reader = csv_reader(content)
+    fields = {field['name']: field['type'] for field in schema['features']}
+    if set(columns) != set(fields):
+        raise InvalidData('CSV headers must match the active model’s features.')
+    rows = []
+    for index, values in enumerate(csv_rows(reader, len(columns), MAX_PREDICTION_ROWS), start=1):
+        row = {}
+        for name, raw in zip(columns, values, strict=True):
+            value = raw.strip()
+            try:
+                row[name] = (float(value) if fields[name] == 'number' else value) if value else None
+            except ValueError as exc:
+                raise InvalidData(f'Row {index}, {name!r} needs a finite number or an empty cell.') from exc
+        rows.append(row)
+    return rows
 
 
 def normalize_rows(rows: list[dict], schema: dict) -> pd.DataFrame:

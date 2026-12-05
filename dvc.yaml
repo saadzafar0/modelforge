@@ -2,10 +2,10 @@ stages:
   ingest:
     cmd: python -m modelforge.pipeline ingest
     deps:
-      - src/modelforge/pipeline.py
+      - backend/src/modelforge/pipeline.py
       - pyproject.toml
-      - src/modelforge/data/pipeline.py
-      - src/modelforge/utils/common.py
+      - backend/src/modelforge/data/pipeline.py
+      - backend/src/modelforge/utils/common.py
       - requirements.txt
     params:
       - dataset
@@ -14,11 +14,11 @@ stages:
   validate:
     cmd: python -m modelforge.pipeline validate
     deps:
-      - src/modelforge/pipeline.py
+      - backend/src/modelforge/pipeline.py
       - pyproject.toml
       - data/raw
-      - src/modelforge/data/pipeline.py
-      - src/modelforge/utils/common.py
+      - backend/src/modelforge/data/pipeline.py
+      - backend/src/modelforge/utils/common.py
     params:
       - dataset
     outs:
@@ -27,12 +27,12 @@ stages:
   preprocess:
     cmd: python -m modelforge.pipeline preprocess
     deps:
-      - src/modelforge/pipeline.py
+      - backend/src/modelforge/pipeline.py
       - pyproject.toml
       - data/raw
       - reports/data/validation.json
-      - src/modelforge/data/pipeline.py
-      - src/modelforge/utils/common.py
+      - backend/src/modelforge/data/pipeline.py
+      - backend/src/modelforge/utils/common.py
       - requirements.txt
     params:
       - project
@@ -45,14 +45,14 @@ stages:
   train_baseline:
     cmd: python -m modelforge.pipeline baseline
     deps:
-      - src/modelforge/pipeline.py
+      - backend/src/modelforge/pipeline.py
       - pyproject.toml
       - data/processed
       - reports/data/validation.json
       - reports/data/splits.json
-      - src/modelforge/training/runner.py
-      - src/modelforge/models/mlp.py
-      - src/modelforge/utils/common.py
+      - backend/src/modelforge/training/runner.py
+      - backend/src/modelforge/models/mlp.py
+      - backend/src/modelforge/utils/common.py
       - requirements.txt
     params:
       - project
@@ -64,14 +64,14 @@ stages:
   search_and_train:
     cmd: python -m modelforge.pipeline search
     deps:
-      - src/modelforge/pipeline.py
+      - backend/src/modelforge/pipeline.py
       - pyproject.toml
       - data/processed
       - reports/data/validation.json
       - reports/data/splits.json
-      - src/modelforge/training/runner.py
-      - src/modelforge/models/mlp.py
-      - src/modelforge/utils/common.py
+      - backend/src/modelforge/training/runner.py
+      - backend/src/modelforge/models/mlp.py
+      - backend/src/modelforge/utils/common.py
       - requirements.txt
     params:
       - project
@@ -84,14 +84,14 @@ stages:
   evaluate_baseline:
     cmd: python -m modelforge.pipeline evaluate-baseline
     deps:
-      - src/modelforge/pipeline.py
+      - backend/src/modelforge/pipeline.py
       - pyproject.toml
       - data/processed
       - models/baseline
-      - src/modelforge/evaluation/runner.py
-      - src/modelforge/models/inference.py
-      - src/modelforge/models/mlp.py
-      - src/modelforge/utils/common.py
+      - backend/src/modelforge/evaluation/runner.py
+      - backend/src/modelforge/models/inference.py
+      - backend/src/modelforge/models/mlp.py
+      - backend/src/modelforge/utils/common.py
       - requirements.txt
     params:
       - project
@@ -108,14 +108,14 @@ stages:
   evaluate_nas:
     cmd: python -m modelforge.pipeline evaluate-nas
     deps:
-      - src/modelforge/pipeline.py
+      - backend/src/modelforge/pipeline.py
       - pyproject.toml
       - data/processed
       - models/nas
-      - src/modelforge/evaluation/runner.py
-      - src/modelforge/models/inference.py
-      - src/modelforge/models/mlp.py
-      - src/modelforge/utils/common.py
+      - backend/src/modelforge/evaluation/runner.py
+      - backend/src/modelforge/models/inference.py
+      - backend/src/modelforge/models/mlp.py
+      - backend/src/modelforge/utils/common.py
       - requirements.txt
     params:
       - project
@@ -132,12 +132,12 @@ stages:
   compare:
     cmd: python -m modelforge.pipeline compare
     deps:
-      - src/modelforge/pipeline.py
+      - backend/src/modelforge/pipeline.py
       - pyproject.toml
       - reports/metrics/baseline.json
       - reports/metrics/nas.json
-      - src/modelforge/evaluation/runner.py
-      - src/modelforge/utils/common.py
+      - backend/src/modelforge/evaluation/runner.py
+      - backend/src/modelforge/utils/common.py
     params:
       - evaluation.selection_rule
     outs:
@@ -146,15 +146,15 @@ stages:
   register:
     cmd: python -m modelforge.pipeline register
     deps:
-      - src/modelforge/pipeline.py
+      - backend/src/modelforge/pipeline.py
       - pyproject.toml
       - models/nas
       - data/processed
       - reports/metrics/nas.json
-      - src/modelforge/tracking/registry.py
-      - src/modelforge/models/inference.py
-      - src/modelforge/models/mlp.py
-      - src/modelforge/utils/common.py
+      - backend/src/modelforge/tracking/registry.py
+      - backend/src/modelforge/models/inference.py
+      - backend/src/modelforge/models/mlp.py
+      - backend/src/modelforge/utils/common.py
     params:
       - tracking
     outs:

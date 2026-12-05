@@ -14,9 +14,9 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
-          cache-dependency-path: requirements-platform.txt
-      - run: pip install -r requirements-platform.txt
-      - run: ruff check src apps tests scripts
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r backend/requirements.txt
+      - run: ruff check backend/src apps tests scripts
       - run: pytest -q
       - run: docker compose config --quiet
       - run: docker compose build

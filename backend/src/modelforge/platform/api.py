@@ -19,9 +19,12 @@ from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, Counter, H
 from starlette.concurrency import run_in_threadpool
 
 from modelforge.platform.artifacts import load_cached, predict_rows
-from modelforge.platform.monitoring import observe, snapshot
+from modelforge.platform.monitoring import observe, service_metrics, snapshot
 from modelforge.platform.state import Store
-from modelforge.platform.tabular import InvalidData, MAX_UPLOAD_BYTES, normalize_rows, read_dataset, stratified_splits
+from modelforge.platform.tabular import (
+    MAX_PREDICTION_ROWS, MAX_UPLOAD_BYTES, InvalidData, csv_reader, normalize_rows, prediction_csv,
+    read_dataset, stratified_splits,
+)
 from modelforge.utils.common import config
 
 LOG = logging.getLogger(__name__)
@@ -34,7 +37,24 @@ class TrainingRequest(BaseModel):
 
 
 class PredictionRequest(BaseModel):
-    rows: list[dict[str, StrictStr | StrictInt | StrictFloat | None]] = Field(min_length=1, max_length=1000)
+    rows: list[dict[str, StrictStr | StrictInt | StrictFloat | None]] = Field(
+        min_length=1, max_length=MAX_PREDICTION_ROWS,
+    )
+
+
+async def csv_upload(request: Request) -> bytes:
+    if request.headers.get('content-type', '').split(';', 1)[0].strip() != 'text/csv':
+        raise HTTPException(415, 'Send the CSV as text/csv.')
+    content = bytearray()
+    async for chunk in request.stream():
+        if len(content) + len(chunk) > MAX_UPLOAD_BYTES:
+            raise HTTPException(413, 'CSV uploads are limited to 10 MiB.')
+        content.extend(chunk)
+    return bytes(content)
+
+
+def compatible(dataset: dict, prior: dict) -> bool:
+    return prior['series_id'] == dataset['series_id'] and prior['schema'] == dataset['schema']
 
 
 class ActiveModel:
@@ -121,26 +141,39 @@ def create_app(state_dir: Path | None = None, cfg: dict | None = None) -> FastAP
 
     @app.get('/monitoring')
     def monitoring():
-        active = app.state.store.active()
+        store = app.state.store
+        active = store.active()
+        retraining = None
+        if active and active['job_id']:
+            job = job_status(active['job_id'])
+            original = store.one('SELECT * FROM datasets WHERE id=?', job['dataset_id'])
+            revisions = store.all("SELECT * FROM datasets WHERE status='ready' AND series_id=? ORDER BY rowid DESC",
+                                  original['series_id'])
+            retraining = {'job_id': job['id'], 'trials': job['trials'],
+                          'datasets': [revision for revision in revisions if compatible(revision, original)]}
         return {'model_id': active['id'] if active else None,
-                **snapshot(app.state.store, active['activation_id'] if active else None)}
+                'model_uri': active['uri'] if active else None, 'retraining': retraining,
+                'service': service_metrics(), **snapshot(store, active['activation_id'] if active else None)}
 
     @app.get('/datasets')
     def datasets():
         return app.state.store.all('SELECT * FROM datasets ORDER BY rowid DESC')
 
+    @app.post('/datasets/inspect')
+    async def inspect_dataset(request: Request):
+        content = await csv_upload(request)
+        try:
+            columns, _ = await run_in_threadpool(csv_reader, content)
+        except InvalidData as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return {'columns': columns}
+
     @app.post('/datasets', status_code=202)
     async def upload(request: Request, target: str, name: str = 'Dataset',
                      existing_dataset_id: str | None = None):
-        if request.headers.get('content-type', '').split(';', 1)[0].strip() != 'text/csv':
-            raise HTTPException(415, 'Send the CSV as text/csv.')
-        content = bytearray()
-        async for chunk in request.stream():
-            if len(content) + len(chunk) > MAX_UPLOAD_BYTES:
-                raise HTTPException(413, 'CSV uploads are limited to 10 MiB.')
-            content.extend(chunk)
+        content = await csv_upload(request)
         return await run_in_threadpool(
-            save_dataset, bytes(content), target, name, existing_dataset_id, request.query_params.getlist('ignore'),
+            save_dataset, content, target, name, existing_dataset_id, request.query_params.getlist('ignore'),
         )
 
     def save_dataset(content: bytes, target: str, name: str, existing_id: str | None, ignored: list[str]):
@@ -180,6 +213,17 @@ def create_app(state_dir: Path | None = None, cfg: dict | None = None) -> FastAP
             raise HTTPException(409, 'Only a failed dataset revision can be retried.')
         return store.one('SELECT * FROM datasets WHERE id=?', dataset_id)
 
+    @app.get('/datasets/{dataset_id}/retraining-jobs')
+    def retraining_jobs(dataset_id: str):
+        store = app.state.store
+        dataset = store.one('SELECT * FROM datasets WHERE id=?', dataset_id)
+        if dataset is None:
+            raise HTTPException(404, 'Dataset revision not found.')
+        candidates = store.all('SELECT jobs.*, datasets.series_id, datasets.schema FROM jobs JOIN datasets '
+                               'ON jobs.dataset_id=datasets.id WHERE jobs.status=? AND datasets.series_id=? '
+                               'ORDER BY jobs.rowid DESC', 'succeeded', dataset['series_id'])
+        return [job for job in candidates if compatible(dataset, job)]
+
     @app.get('/jobs')
     def jobs():
         return app.state.store.all('SELECT * FROM jobs ORDER BY rowid DESC')
@@ -203,7 +247,7 @@ def create_app(state_dir: Path | None = None, cfg: dict | None = None) -> FastAP
             prior = store.one('SELECT datasets.series_id, datasets.schema FROM jobs JOIN datasets '
                               'ON jobs.dataset_id=datasets.id WHERE jobs.id=? AND jobs.status=?',
                               body.retrain_of, 'succeeded')
-            if prior is None or prior['series_id'] != dataset['series_id'] or prior['schema'] != dataset['schema']:
+            if prior is None or not compatible(dataset, prior):
                 raise HTTPException(409, 'Retraining needs a completed job and a matching schema in the same dataset series.')
         job_id = uuid4().hex
         store.write('INSERT INTO jobs (id, dataset_id, status, trials, retrain_of) VALUES (?, ?, ?, ?, ?)',
@@ -249,9 +293,25 @@ def create_app(state_dir: Path | None = None, cfg: dict | None = None) -> FastAP
 
     @app.post('/predict')
     def predict(body: PredictionRequest):
-        active, model, reference = ready_model()
+        return score_prediction(ready_model(), body.rows)
+
+    @app.post('/predict/csv')
+    async def predict_csv(request: Request):
+        content = await csv_upload(request)
+        return await run_in_threadpool(score_csv, content)
+
+    def score_csv(content: bytes):
+        active = ready_model()
         try:
-            frame = normalize_rows(body.rows, active['schema'])
+            rows = prediction_csv(content, active[0]['schema'])
+        except InvalidData as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return score_prediction(active, rows)
+
+    def score_prediction(loaded, rows: list[dict]):
+        active, model, reference = loaded
+        try:
+            frame = normalize_rows(rows, active['schema'])
             probabilities = predict_rows(model, frame, active)
         except InvalidData as exc:
             raise HTTPException(422, str(exc)) from exc

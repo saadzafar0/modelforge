@@ -11,7 +11,7 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / 'src'))
+sys.path.insert(0, str(ROOT / 'backend/src'))
 os.chdir(ROOT)
 
 from modelforge.utils.common import config, sha256, write_json  # noqa: E402
@@ -26,7 +26,7 @@ def main():
     transcript = []
     with tempfile.TemporaryDirectory(prefix='modelforge-reproduce-') as temporary:
         work = Path(temporary)
-        for folder in ('src', 'reports'):
+        for folder in ('backend/src', 'reports'):
             shutil.copytree(ROOT / folder, work / folder,
                             ignore=shutil.ignore_patterns('__pycache__', '.work'))
         for filename in ('dvc.yaml', 'dvc.lock', 'params.yaml', 'requirements.txt', 'pyproject.toml', '.gitignore', '.dvcignore'):
@@ -41,7 +41,7 @@ def main():
         local['core']['site_cache_dir'] = str(work / '.dvc/tmp/site-cache')
         with (work / '.dvc/config.local').open('w') as stream:
             local.write(stream)
-        env = dict(os.environ, DVC_NO_ANALYTICS='1', PYTHONPATH=str(work / 'src'),
+        env = dict(os.environ, DVC_NO_ANALYTICS='1', PYTHONPATH=str(work / 'backend/src'),
                    PATH=str(Path(sys.executable).parent) + os.pathsep + os.environ['PATH'])
 
         def run(args):
