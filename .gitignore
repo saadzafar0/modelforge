@@ -19,3 +19,6 @@ reports/.work/
 /data/raw/
 /data/processed/
 /models/
+/.modelforge/
+/.ruff_cache/
+/submission/deliverable_2/*.zip
