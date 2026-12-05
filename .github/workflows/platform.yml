@@ -73,7 +73,7 @@ jobs:
           REVISION: ${{ github.sha }}
         run: |
           for component in backend frontend; do
-            image="ghcr.io/${REPOSITORY,,}-${component}:sha-${REVISION}"
+            image="ghcr.io/${REPOSITORY,,}:${component}-sha-${REVISION}"
             docker tag "modelforge-${component}:local" "$image"
             docker push "$image"
           done
