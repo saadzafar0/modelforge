@@ -28,16 +28,17 @@ def log_history(run_id: str, history: list[dict]) -> None:
     mlflow.log_dict({'epochs': history}, 'training_history.json')
 
 
-def train_one(architecture: dict, checkpoint_path: Path, history: list[dict], trial=None) -> dict:
-    cfg = config()
+def train_one(architecture: dict, checkpoint_path: Path, history: list[dict], trial=None,
+              *, settings_override: dict | None = None, data_dir: Path = Path('data/processed')) -> dict:
+    cfg = config() if settings_override is None else settings_override
     seed = cfg['project']['seed']
     seed_everything(seed, cfg['project']['cpu_threads'])
-    train = np.load('data/processed/train.npz')
-    val = np.load('data/processed/validation.npz')
-    X = torch.from_numpy(train['X'])
-    y = torch.from_numpy(train['y'])
-    Xv = torch.from_numpy(val['X'])
-    yv = val['y']
+    with np.load(data_dir / 'train.npz') as train:
+        X = torch.from_numpy(train['X'])
+        y = torch.from_numpy(train['y'])
+    with np.load(data_dir / 'validation.npz') as val:
+        Xv = torch.from_numpy(val['X'])
+        yv = val['y']
     model = MLP(**architecture)
     settings = cfg['training']
     optimizer = torch.optim.Adam(model.parameters(), lr=settings['learning_rate'],
@@ -113,20 +114,40 @@ def baseline() -> None:
     print(f'Baseline complete: validation macro F1={summary["validation_macro_f1"]:.4f}')
 
 
+def create_study(cfg: dict):
+    settings = cfg['search']
+    if not 1 <= settings['trials'] <= 15:
+        raise ValueError('The CPU project supports at most 15 sequential NAS trials.')
+    return optuna.create_study(
+        direction='maximize',
+        sampler=optuna.samplers.TPESampler(seed=cfg['project']['seed'], n_startup_trials=settings['startup_trials']),
+        pruner=optuna.pruners.MedianPruner(n_startup_trials=settings['startup_trials'],
+                                         n_warmup_steps=settings['pruning_warmup_epochs']),
+    )
+
+
+def sample_architecture(trial, settings: dict, input_size: int) -> dict:
+    layers = trial.suggest_int('hidden_layers', *settings['hidden_layers'])
+    return {
+        'input_size': input_size,
+        'hidden_sizes': [trial.suggest_categorical(f'width_{i}', settings['widths']) for i in range(layers)],
+        'activation': trial.suggest_categorical('activation', settings['activations']),
+        'dropout': trial.suggest_float('dropout', *settings['dropout']),
+        'residual': trial.suggest_categorical('residual', settings['residual']),
+    }
+
+
+def select_trial(results: list[dict]) -> dict:
+    return min(results, key=lambda row: (-row['validation_macro_f1'], row['parameter_count'], row['trial']))
+
+
 def search() -> None:
     cfg = config()
     mlflow = configure_tracking()
     output = Path('models/nas')
     output.mkdir(parents=True, exist_ok=True)
     settings = cfg['search']
-    if not 1 <= settings['trials'] <= 15:
-        raise ValueError('The CPU project supports at most 15 sequential NAS trials.')
-    study = optuna.create_study(
-        direction='maximize',
-        sampler=optuna.samplers.TPESampler(seed=cfg['project']['seed'], n_startup_trials=settings['startup_trials']),
-        pruner=optuna.pruners.MedianPruner(n_startup_trials=settings['startup_trials'],
-                                         n_warmup_steps=settings['pruning_warmup_epochs']),
-    )
+    study = create_study(cfg)
     results = []
     with mlflow.start_run(run_name='main-Optuna-NAS', tags={**data_tags(), 'role': 'main'}) as parent:
         mlflow.log_params({'trials': settings['trials'], 'sampler': 'TPE', 'pruner': 'MedianPruner',
@@ -135,14 +156,7 @@ def search() -> None:
         mlflow.log_dict(settings, 'search_space.json')
 
         def objective(trial):
-            layers = trial.suggest_int('hidden_layers', *settings['hidden_layers'])
-            architecture = {
-                'input_size': 30,
-                'hidden_sizes': [trial.suggest_categorical(f'width_{i}', settings['widths']) for i in range(layers)],
-                'activation': trial.suggest_categorical('activation', settings['activations']),
-                'dropout': trial.suggest_float('dropout', *settings['dropout']),
-                'residual': trial.suggest_categorical('residual', settings['residual']),
-            }
+            architecture = sample_architecture(trial, settings, input_size=30)
             history = []
             path = output / 'trials' / f'{trial.number:02d}.pt'
             pruned = False
@@ -170,7 +184,7 @@ def search() -> None:
 
         study.optimize(objective, n_trials=settings['trials'], n_jobs=1)
         completed = [r for r in results if r['state'] == 'COMPLETE']
-        selected = min(completed, key=lambda r: (-r['validation_macro_f1'], r['parameter_count'], r['trial']))
+        selected = select_trial(completed)
         (output / 'checkpoint.pt').write_bytes((output / 'trials' / f'{selected["trial"]:02d}.pt').read_bytes())
         summary = {**selected, 'trial_run_id': selected['run_id'], 'run_id': parent.info.run_id,
                    'trials_completed': len(completed), 'trials_pruned': len(results) - len(completed),

@@ -18,14 +18,14 @@ class Block(nn.Module):
 
 class MLP(nn.Module):
     def __init__(self, input_size: int, hidden_sizes: list[int], activation: str,
-                 dropout: float, residual: bool = False):
+                 dropout: float, residual: bool = False, output_size: int = 2):
         super().__init__()
         layers = []
         size = input_size
         for width in hidden_sizes:
             layers.append(Block(size, width, activation, dropout, residual))
             size = width
-        layers.append(nn.Linear(size, 2))
+        layers.append(nn.Linear(size, output_size))
         self.layers = nn.Sequential(*layers)
 
     def forward(self, x):
