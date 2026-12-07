@@ -1,5 +1,5 @@
 name: Platform CI
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 
 permissions:
   contents: read
@@ -45,35 +45,27 @@ jobs:
             python -c 'import json, sys; assert json.load(sys.stdin) == {"columns": ["id", "target"]}'
           curl --fail --retry 10 --retry-all-errors http://127.0.0.1:9090/-/ready
           docker compose ps
+      - name: Log in to Docker Hub
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: docker/login-action@v4
+        with:
+          registry: docker.io
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Publish verified images to Docker Hub
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+          REVISION: ${{ github.sha }}
+        run: |
+          for component in backend frontend; do
+            image="docker.io/${DOCKERHUB_USERNAME,,}/modelforge:${component}-sha-${REVISION}"
+            docker tag "modelforge-${component}:local" "$image"
+            docker push "$image"
+            printf -- '- `%s`\n' "$image" >> "$GITHUB_STEP_SUMMARY"
+          done
       - name: Print logs and stop containers
         if: always()
         run: |
           docker compose logs --no-color
           docker compose down
-
-  publish:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: verify
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - uses: actions/checkout@v5
-      - run: docker compose build
-      - uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Publish commit-tagged images
-        env:
-          REPOSITORY: ${{ github.repository }}
-          REVISION: ${{ github.sha }}
-        run: |
-          for component in backend frontend; do
-            image="ghcr.io/${REPOSITORY,,}:${component}-sha-${REVISION}"
-            docker tag "modelforge-${component}:local" "$image"
-            docker push "$image"
-          done
