@@ -1,5 +1,7 @@
 import csv
 import io
+import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -180,3 +182,13 @@ def test_platform_docker_configuration():
     subprocess.run(['docker', 'compose', 'config', '--quiet'], cwd=REPO, check=True)
     subprocess.run(['docker', 'compose', '-f', 'docker-compose.yml', '-f', 'docker-compose.host.yml',
                     'config', '--quiet'], cwd=REPO, check=True)
+    revision = '0' * 40
+    output = subprocess.check_output(
+        ['docker', 'compose', '-f', 'docker-compose.yml', '-f', 'infra/aws/compose.images.yml',
+         'config', '--format', 'json'],
+        cwd=REPO, env={**os.environ, 'DOCKERHUB_USERNAME': 'example', 'MODELFORGE_IMAGE_REVISION': revision},
+    )
+    services = json.loads(output)['services']
+    for service, image in (('api', 'backend'), ('worker', 'backend'), ('frontend', 'frontend')):
+        assert services[service]['image'] == f'docker.io/example/modelforge:{image}-sha-{revision}'
+        assert 'build' not in services[service]

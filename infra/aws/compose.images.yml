@@ -1,0 +1,9 @@
+services:
+  api:
+    build: !reset null
+    image: docker.io/${DOCKERHUB_USERNAME:?Set the Docker Hub namespace}/modelforge:backend-sha-${MODELFORGE_IMAGE_REVISION:?Set the full Git commit SHA}
+  worker:
+    image: docker.io/${DOCKERHUB_USERNAME:?Set the Docker Hub namespace}/modelforge:backend-sha-${MODELFORGE_IMAGE_REVISION:?Set the full Git commit SHA}
+  frontend:
+    build: !reset null
+    image: docker.io/${DOCKERHUB_USERNAME:?Set the Docker Hub namespace}/modelforge:frontend-sha-${MODELFORGE_IMAGE_REVISION:?Set the full Git commit SHA}
