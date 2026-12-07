@@ -5,9 +5,11 @@ backend and frontend images to Docker Hub. The Actions repository variable
 `DOCKERHUB_USERNAME` selects the Docker Hub namespace. The Actions secret
 `DOCKERHUB_TOKEN` holds a Docker Hub access token with write permission.
 
-On an EC2 Linux host with Docker Compose, check out the commit you want to
-deploy and copy `.env.example` to `.env`. Set the DagsHub token and username,
-then add the Docker Hub namespace and full commit SHA of the successful CI run:
+Run the stack on one x86-64 Linux EC2 instance with Docker Compose and
+persistent EBS storage. Start with 4 GiB of RAM for the API and CPU worker.
+Check out the commit you want to deploy, copy `.env.example` to `.env`, and
+set the DagsHub token and username. Add the Docker Hub namespace and full
+commit SHA of the successful CI run:
 
 ```dotenv
 DOCKERHUB_USERNAME=<docker-hub-namespace>
@@ -23,9 +25,10 @@ docker compose -f docker-compose.yml -f infra/aws/compose.images.yml up -d --no-
 ```
 
 Keep Docker's data directory on persistent EBS storage for the SQLite state,
-model cache, and Prometheus data. Put a reverse proxy with HTTPS and sign-in
-in front of Next.js on local port 3000. The backend and Prometheus ports are
-bound to loopback. Check the backend at `http://127.0.0.1:8000/health` after the
+model cache, and Prometheus data. Use an SSH tunnel to local port 3000 for
+the first private demo. For public access, put a reverse proxy with HTTPS
+and sign-in in front of Next.js. The backend and Prometheus ports are bound
+to loopback. Check the backend at `http://127.0.0.1:8000/health` after the
 worker restores the benchmark model.
 
 Provision EC2 only after an authenticated AWS CLI profile passes

@@ -1,27 +1,22 @@
 # Deliverable 2
 
-These captures document the original Deliverable 2 stack. The current
-[frontend](../../frontend/README.md) is served by Next.js.
-
-Run `python scripts/reports/build_submission_2.py` from the repository root.
-It uses ReportLab and Graphviz to build the PDF and ZIP. Leave the evidence
-directory empty until a check has actually run, or add the real screenshots
-under the following names.
+This package documents the Next.js frontend, FastAPI backend, sequential
+worker, and Prometheus. From the repository root, run
+`python scripts/reports/build_submission_2.py` to generate the PDF and ZIP
+using ReportLab and Graphviz.
 
 | File | Capture |
 | --- | --- |
-| `01_ci.png` | Passing GitHub Actions check and image publication |
-| `02_containers.png` | `docker compose ps` with all services running |
-| `03_monitoring.png` | ModelForge Monitoring page with live metrics or drift |
-| `04_dashboard.png` | Local dashboard prediction result |
-| `05_api.png` | Local `POST /predict` request and response |
+| `01_ci.png` | Passing GitHub Actions verification and image publication |
+| `02_containers.png` | Compose service status from the CI smoke check |
+| `03_monitoring.png` | Next.js Monitoring with measured traffic and a synthetic drift demonstration |
+| `04_dashboard.png` | Next.js CSV prediction result for the active Wisconsin model |
+| `05_api.png` | Local FastAPI prediction request and response |
 | `06_live.png` | Hosted endpoint or dashboard after deployment |
 
-Pass `--live-url` after hosting. The report includes labels for evidence still
-pending. The ZIP includes the PDF and any captured screenshots or text
-transcripts in `evidence/`.
-
-The included local evidence covers pytest, the API, predictions, monitoring,
-and a Compose smoke run using host networking and mounted dependencies.
-The GitHub Actions and hosted endpoint captures belong to their first
-successful remote runs.
+The ZIP includes the PDF, screenshots, and supporting test and CI results.
+`ci_run.json` identifies the verified revision, the GitHub Actions run, and the
+image tags and digests for the backend and frontend. The
+local prediction and drift captures use an isolated copy of the active model.
+During the hosting milestone, add the live capture and run the builder with
+`--live-url`.

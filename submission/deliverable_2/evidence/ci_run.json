@@ -1,0 +1,11 @@
+{
+  "url": "https://github.com/saadzafar0/modelforge/actions/runs/47839343920",
+  "headSha": "7c26aa1990b48533826bd51cf5900a059cd71c11",
+  "conclusion": "success",
+  "job_url": "https://github.com/saadzafar0/modelforge/actions/runs/47839343920/job/146698570868",
+  "pytest": "13 passed, 1 skipped, 16 warnings in 14.54s",
+  "images": {
+    "docker.io/msaadzafar/modelforge:backend-sha-7c26aa1990b48533826bd51cf5900a059cd71c11": "sha256:7eeb0b2d6253d485d7fe56b65b3b43010566279d61f9bc6e345a4f6e33878ad6",
+    "docker.io/msaadzafar/modelforge:frontend-sha-7c26aa1990b48533826bd51cf5900a059cd71c11": "sha256:858e6a8307ef06bd2928f48e8874b89bc66303716160a48fc758635746fc299c"
+  }
+}

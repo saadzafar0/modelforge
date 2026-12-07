@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
@@ -12,26 +13,18 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.utils import ImageReader
-from reportlab.platypus import Image, PageBreak, Paragraph, SimpleDocTemplate, Spacer
+from reportlab.platypus import Image, KeepTogether, PageBreak, Paragraph, SimpleDocTemplate, Spacer
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 SUBMISSION = ROOT / 'submission/deliverable_2'
-EVIDENCE = [
-    ('01_ci.png', 'GitHub Actions and image publication'),
-    ('02_containers.png', 'Running local containers · host-network smoke check'),
-    ('03_monitoring.png', 'Local monitoring'),
-    ('04_dashboard.png', 'Local prediction dashboard'),
-    ('05_api.png', 'Local API prediction output'),
-    ('06_live.png', 'Hosted API or dashboard'),
-]
 DIAGRAM = """
 digraph ModelForge {
   graph [rankdir=LR, bgcolor=white, nodesep=0.55, ranksep=0.6, pad=0.15];
   node [shape=box, style="rounded,filled", color="#b9c8d7", fillcolor="#f2f6fa",
         fontname="Helvetica", fontcolor="#16263a", fontsize=13, margin="0.20,0.16"];
   edge [color="#62768c", arrowsize=0.75];
-  Dashboard [label="Streamlit\nDashboard"];
+  Dashboard [label="Next.js\nDashboard"];
   API [label="FastAPI\nJobs and inference"];
   State [label="Local SQLite\nand model cache"];
   Worker [label="Sequential CPU\nTraining worker"];
@@ -40,16 +33,16 @@ digraph ModelForge {
   Prometheus [label="Prometheus\nScrape and query"];
   Repo [label="GitHub\nPush or pull request"];
   CI [label="Actions\nLint, pytest, build"];
-  GHCR [label="GHCR\nCommit-tagged images"];
+  Hub [label="Docker Hub\nCommit-tagged images"];
   Dashboard -> API -> State -> Worker [dir=both];
   Worker -> DVC [dir=both];
   Worker -> MLflow [dir=both];
   Prometheus -> API;
-  Dashboard -> Prometheus;
-  Repo -> CI -> GHCR;
+  API -> Prometheus;
+  Repo -> CI -> Hub;
   {rank=same; Dashboard; Repo}
   {rank=same; API; CI}
-  {rank=same; State; GHCR}
+  {rank=same; State; Hub}
 }
 """
 
@@ -60,17 +53,30 @@ def build(output: Path, evidence: Path, live_url: str | None):
     styles = getSampleStyleSheet()
     styles.add(ParagraphStyle(name='EvidenceCaption', parent=styles['BodyText'], spaceAfter=8, textColor=colors.HexColor('#40566e')))
     team = yaml.safe_load((ROOT / 'configs/report.yaml').read_text())['team']
+    ci_file = evidence / 'ci_run.json'
+    ci = json.loads(ci_file.read_text()) if ci_file.is_file() else {}
     story = []
 
     def paragraph(text, style='BodyText'):
         story.append(Paragraph(text, styles[style]))
         story.append(Spacer(1, 8))
 
-    def picture(path, height):
+    def scaled_image(path, height):
         width, pixels = ImageReader(str(path)).getSize()
         scale = min(480 / width, height / pixels)
-        story.append(Image(str(path), width=width * scale, height=pixels * scale))
+        return Image(str(path), width=width * scale, height=pixels * scale)
+
+    def picture(path, height):
+        story.append(scaled_image(path, height))
         story.append(Spacer(1, 8))
+
+    def capture(filename, caption, height=250):
+        path = evidence / filename
+        if path.is_file():
+            story.append(KeepTogether([Paragraph(caption, styles['Heading3']),
+                                       scaled_image(path, height), Spacer(1, 8)]))
+        else:
+            paragraph(f'{caption} · Evidence pending.', 'EvidenceCaption')
 
     with TemporaryDirectory(prefix='modelforge-report-') as work:
         diagram = Path(work) / 'architecture.png'
@@ -87,24 +93,40 @@ def build(output: Path, evidence: Path, live_url: str | None):
             paragraph('Public endpoint evidence is scheduled for the hosting milestone.')
         paragraph('Project summary', 'Heading2')
         paragraph('ModelForge accepts labeled CSVs for tabular classification. It versions input data using DVC, '
-                  'trains a baseline and searches for neural network architectures on CPU. Validation macro F1 and '
-                  'model size drive the recommendation, and held-out metrics support the model comparison.')
-        paragraph('The local stack includes a Streamlit dashboard, a FastAPI inference service, a CPU training worker, '
-                  'and Prometheus. MLflow records experiments and registry versions. Operators activate verified '
+                  'trains a baseline and searches for neural network architectures on CPU. Validation macro F1 '
+                  'ranks candidates, with fewer parameters breaking ties. Held-out metrics support the model comparison.')
+        paragraph('The Next.js dashboard calls a FastAPI backend for CSV validation, inference, and job control. '
+                  'A CPU worker trains models, MLflow stores experiments and versions, and Prometheus supplies service '
+                  'metrics. Operators activate verified '
                   'models explicitly and can restore the prior version.')
         paragraph('Architecture', 'Heading2')
         picture(diagram, 285)
         paragraph('DVC links input revisions to training jobs. The registry supplies verified model versions. The API serves '
                   'a cached artifact and records monitoring aggregates. GitHub Actions verifies and publishes container images.')
         story.append(PageBreak())
-        paragraph('Verification evidence', 'Heading1')
-        for filename, caption in EVIDENCE:
-            path = evidence / filename
-            if path.exists():
-                paragraph(caption, 'Heading3')
-                picture(path, 275)
-            else:
-                paragraph(f'{caption} · Capture when available.', 'EvidenceCaption')
+        paragraph('Clean build and CI verification', 'Heading1')
+        if ci.get('conclusion') == 'success':
+            url = escape(ci['url'], {'"': '&quot;'})
+            revision = escape(ci['headSha'][:12])
+            paragraph(f'<a href="{url}" color="#184e88">Passing GitHub Actions run</a> for commit <b>{revision}</b>. '
+                      'The workflow ran tests and lint, built both images, and checked all four Compose services. '
+                      'It pushed the verified backend and frontend images to Docker Hub. Image tags and digests '
+                      'are included in the evidence bundle.')
+        capture('01_ci.png', 'GitHub Actions verification and image publication', 228)
+        capture('02_containers.png', 'Docker Compose services running on the GitHub Actions runner', 228)
+        story.append(PageBreak())
+        paragraph('Next.js dashboard', 'Heading1')
+        paragraph('The dashboard scored three CSV rows with the registered Wisconsin benchmark. '
+                  'The local monitoring demonstration uses synthetic shifted inputs to trigger a drift alert.')
+        capture('04_dashboard.png', 'Batch predictions in the Next.js interface', 245)
+        capture('03_monitoring.png', 'Service metrics and a measured drift alert', 245)
+        story.append(PageBreak())
+        paragraph('FastAPI inference', 'Heading1')
+        paragraph('The same active version is available through the prediction API. The response includes the '
+                  'model version, predicted label, and probability for each class.')
+        capture('05_api.png', 'Successful local prediction request in the FastAPI documentation', 290)
+        if live_url or (evidence / '06_live.png').is_file():
+            capture('06_live.png', 'Hosted endpoint or dashboard')
         SimpleDocTemplate(str(pdf), pagesize=A4, title='ModelForge Deliverable 2').build(story)
 
     archive = output / 'ModelForge_Deliverable_2.zip'

@@ -1,194 +1,202 @@
 {
   "model_id": "wdbc-v1",
+  "model_uri": "models:/ModelForge-WDBC-MLP/1",
+  "retraining": null,
+  "service": {
+    "requests": 10.49015,
+    "error_rate": 0.0,
+    "p95_latency_ms": 87.5
+  },
   "window_rows": 200,
   "threshold": 0.2,
-  "collected": 3,
+  "collected": 20,
   "results": [
     {
       "name": "mean_radius",
       "kind": "feature",
-      "distance": 0.8824,
+      "distance": 0.8624,
       "alert": true
     },
     {
       "name": "mean_texture",
       "kind": "feature",
-      "distance": 0.8824,
+      "distance": 0.8474,
       "alert": true
     },
     {
       "name": "mean_perimeter",
       "kind": "feature",
-      "distance": 0.8824,
+      "distance": 0.8624,
       "alert": true
     },
     {
       "name": "mean_area",
       "kind": "feature",
-      "distance": 0.8824,
+      "distance": 0.8624,
       "alert": true
     },
     {
       "name": "mean_smoothness",
       "kind": "feature",
-      "distance": 0.8794,
+      "distance": 0.8444,
       "alert": true
     },
     {
       "name": "mean_compactness",
       "kind": "feature",
-      "distance": 0.8824,
+      "distance": 0.8474,
       "alert": true
     },
     {
       "name": "mean_concavity",
       "kind": "feature",
-      "distance": 0.8824,
+      "distance": 0.8624,
       "alert": true
     },
     {
       "name": "mean_concave_points",
       "kind": "feature",
-      "distance": 0.8824,
+      "distance": 0.8624,
       "alert": true
     },
     {
       "name": "mean_symmetry",
       "kind": "feature",
-      "distance": 0.8824,
+      "distance": 0.8624,
       "alert": true
     },
     {
       "name": "mean_fractal_dimension",
       "kind": "feature",
-      "distance": 0.8824,
+      "distance": 0.8474,
       "alert": true
     },
     {
       "name": "se_radius",
       "kind": "feature",
-      "distance": 0.8824,
+      "distance": 0.8624,
       "alert": true
     },
     {
       "name": "se_texture",
       "kind": "feature",
-      "distance": 0.8824,
+      "distance": 0.8474,
       "alert": true
     },
     {
       "name": "se_perimeter",
       "kind": "feature",
-      "distance": 0.8824,
+      "distance": 0.8624,
       "alert": true
     },
     {
       "name": "se_area",
       "kind": "feature",
-      "distance": 0.8824,
+      "distance": 0.8624,
       "alert": true
     },
     {
       "name": "se_smoothness",
       "kind": "feature",
-      "distance": 0.8824,
+      "distance": 0.8474,
       "alert": true
     },
     {
       "name": "se_compactness",
       "kind": "feature",
-      "distance": 0.8824,
+      "distance": 0.8474,
       "alert": true
     },
     {
       "name": "se_concavity",
       "kind": "feature",
-      "distance": 0.8824,
+      "distance": 0.8624,
       "alert": true
     },
     {
       "name": "se_concave_points",
       "kind": "feature",
-      "distance": 0.8824,
+      "distance": 0.8624,
       "alert": true
     },
     {
       "name": "se_symmetry",
       "kind": "feature",
-      "distance": 0.8824,
+      "distance": 0.8474,
       "alert": true
     },
     {
       "name": "se_fractal_dimension",
       "kind": "feature",
-      "distance": 0.8824,
+      "distance": 0.8474,
       "alert": true
     },
     {
       "name": "worst_radius",
       "kind": "feature",
-      "distance": 0.8824,
+      "distance": 0.8624,
       "alert": true
     },
     {
       "name": "worst_texture",
       "kind": "feature",
-      "distance": 0.8824,
+      "distance": 0.8474,
       "alert": true
     },
     {
       "name": "worst_perimeter",
       "kind": "feature",
-      "distance": 0.8824,
+      "distance": 0.8624,
       "alert": true
     },
     {
       "name": "worst_area",
       "kind": "feature",
-      "distance": 0.8824,
+      "distance": 0.8624,
       "alert": true
     },
     {
       "name": "worst_smoothness",
       "kind": "feature",
-      "distance": 0.8824,
+      "distance": 0.8474,
       "alert": true
     },
     {
       "name": "worst_compactness",
       "kind": "feature",
-      "distance": 0.8824,
+      "distance": 0.8474,
       "alert": true
     },
     {
       "name": "worst_concavity",
       "kind": "feature",
-      "distance": 0.8824,
+      "distance": 0.8624,
       "alert": true
     },
     {
       "name": "worst_concave_points",
       "kind": "feature",
-      "distance": 0.8824,
+      "distance": 0.8624,
       "alert": true
     },
     {
       "name": "worst_symmetry",
       "kind": "feature",
-      "distance": 0.8824,
+      "distance": 0.8474,
       "alert": true
     },
     {
       "name": "worst_fractal_dimension",
       "kind": "feature",
-      "distance": 0.8824,
+      "distance": 0.8474,
       "alert": true
     },
     {
       "name": "Predicted class",
       "kind": "prediction",
-      "distance": 0.6155,
+      "distance": 0.3545,
       "alert": true
     }
-  ]
+  ],
+  "scenario": "Isolated local run of the registered Wisconsin benchmark with 200 synthetic shifted rows."
 }

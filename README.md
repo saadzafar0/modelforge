@@ -21,7 +21,9 @@ In the dashboard, upload a labeled CSV, select a target and optional ID columns 
 
 The app binds to loopback for a single local operator. API liveness is available at `/live`; `/health` returns HTTP 503 until a verified model is active. Once a model is cached, prediction and rollback use the local volume. Keep the state volume to retain dataset pointers, jobs, and verified models. Use `docker compose logs worker` for benchmark and job startup issues.
 
-See the [backend guide](backend/README.md), [frontend guide](frontend/README.md), [architecture diagram](docs/architecture/overview.md), and [original Deliverable 2 evidence](submission/deliverable_2/README.md). The Phase 1 CLI instructions below reproduce the original benchmark.
+See the [backend guide](backend/README.md), [frontend guide](frontend/README.md), [architecture diagram](docs/architecture/overview.md), and [Deliverable 2 report and evidence](submission/deliverable_2/README.md). The Phase 1 CLI instructions below reproduce the original benchmark.
+
+The [EC2 deployment guide](infra/aws/README.md) runs the verified Docker Hub images on one host.
 
 ## Dataset and experiment
 

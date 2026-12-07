@@ -1,0 +1,9 @@
+GitHub Actions verification job: https://github.com/saadzafar0/modelforge/actions/runs/47839343920/job/146698570868
+Source: Check running containers
+
+$ docker compose ps
+NAME                      IMAGE                       COMMAND                  SERVICE      CREATED          STATUS                    PORTS
+modelforge-api-1          modelforge-backend:local    "uvicorn modelforge.…"   api          21 seconds ago   Up 11 seconds (healthy)   127.0.0.1:8000->8000/tcp
+modelforge-frontend-1     modelforge-frontend:local   "docker-entrypoint.s…"   frontend     12 seconds ago   Up 5 seconds (healthy)    127.0.0.1:3000->3000/tcp
+modelforge-prometheus-1   prom/prometheus:v3.7.3      "/bin/prometheus --c…"   prometheus   21 seconds ago   Up 11 seconds             127.0.0.1:9090->9090/tcp
+modelforge-worker-1       modelforge-backend:local    "python -m modelforg…"   worker       12 seconds ago   Up 5 seconds              8000/tcp
