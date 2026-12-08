@@ -39,7 +39,11 @@ private, run `docker login` on EC2 as the deployment user with a read-only
 token before the first deployment.
 
 The workflow creates `~/modelforge` and checks the frontend proxy, Prometheus,
-and the API's model readiness. The service ports bind to loopback. For a
+and the API's model readiness. EC2 publishes the frontend on TCP port 80.
+Allow inbound TCP 80 in the EC2 security group to open the dashboard at
+`http://<EC2_HOST>`. Anyone who can reach this port can use the dashboard and
+its proxied API over plain HTTP. The backend and Prometheus host ports bind
+to loopback. For a
 private demo, open an SSH tunnel from your computer and visit
 `http://localhost:3000`:
 
