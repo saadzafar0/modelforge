@@ -50,3 +50,18 @@ private demo, open an SSH tunnel from your computer and visit
 ```bash
 ssh -N -L 3000:127.0.0.1:3000 ubuntu@<EC2_HOST>
 ```
+
+## Check the FastAPI scrape from EC2
+
+SSH into the EC2 instance and query the loopback-bound Prometheus API:
+
+```bash
+curl -fsS --get --data-urlencode 'query=up{job="modelforge"}' \
+  http://127.0.0.1:9090/api/v1/query
+```
+
+Look for a result with `metric.instance` set to `api:8000` and
+`value` containing the sample timestamp followed by `"1"`. A value of
+`"0"` means the last scrape failed. If the result is empty just after
+startup, wait for the first scrape (the interval is 10 seconds) and
+run the query again.
