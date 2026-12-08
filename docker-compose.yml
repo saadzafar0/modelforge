@@ -24,6 +24,7 @@ services:
       api:
         condition: service_healthy
     command: ["python", "-m", "modelforge.platform.worker"]
+    stop_grace_period: 10m
     environment:
       MODELFORGE_DAGSHUB_TOKEN: "${MODELFORGE_DAGSHUB_TOKEN:-}"
       MLFLOW_TRACKING_USERNAME: "${MLFLOW_TRACKING_USERNAME:-saadzafar0}"

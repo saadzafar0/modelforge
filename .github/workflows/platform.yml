@@ -75,7 +75,7 @@ jobs:
     needs: verify
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     concurrency:
       group: modelforge-ec2-production
       cancel-in-progress: false
@@ -135,6 +135,10 @@ jobs:
                   docker compose --env-file .env -f docker-compose.yml -f infra/aws/compose.images.yml "$@"
                 }
                 (cd "$incoming" && compose config --quiet && compose pull)
+                if [ -f docker-compose.yml ] && [ -f infra/aws/compose.images.yml ] && [ -f .env ]; then
+                  # Let the worker finish its current job before replacing the stack.
+                  compose stop worker
+                fi
                 mkdir -p infra/aws infra/monitoring
                 mv -f "$incoming/docker-compose.yml" docker-compose.yml
                 mv -f "$incoming/infra/aws/compose.images.yml" infra/aws/compose.images.yml

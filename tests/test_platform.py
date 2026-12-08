@@ -11,6 +11,7 @@ import mlflow
 import numpy as np
 import pytest
 
+from modelforge.platform import worker
 from modelforge.platform.api import create_app
 from modelforge.platform.tabular import InvalidData, prepare, read_dataset
 from modelforge.platform.worker import process_one
@@ -60,6 +61,25 @@ def test_csv_validation_and_preprocessing(tmp_path, small_config):
 def submit(client, data, **extra):
     return client.post('/datasets', content=data, headers={'Content-Type': 'text/csv'},
                        params={'target': 'target', 'name': 'Test data', 'ignore': 'id', **extra})
+
+
+def test_worker_finishes_current_job_on_sigterm(tmp_path, monkeypatch, small_config):
+    handlers = {}
+    calls = []
+    monkeypatch.setenv('MODELFORGE_STATE_DIR', str(tmp_path))
+    monkeypatch.setenv('MODELFORGE_BOOTSTRAP', '0')
+    monkeypatch.setattr(worker, 'config', lambda: small_config)
+    monkeypatch.setattr(worker.signal, 'signal', handlers.__setitem__)
+
+    def process_job(*_args):
+        assert not calls
+        handlers[worker.signal.SIGTERM](worker.signal.SIGTERM, None)
+        calls.append('finished')
+        return True
+
+    monkeypatch.setattr(worker, 'process_one', process_job)
+    worker.main()
+    assert calls == ['finished']
 
 
 def test_platform_workflow(tmp_path, monkeypatch, small_config):

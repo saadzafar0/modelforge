@@ -7,6 +7,7 @@ import logging
 import os
 from pathlib import Path
 import shutil
+import signal
 from tempfile import TemporaryDirectory
 import time
 
@@ -238,6 +239,13 @@ def process_one(store: Store, repo: Path, cfg: dict) -> bool:
 
 def main():
     logging.basicConfig(level=logging.INFO)
+    stopping = False
+
+    def request_stop(_signum, _frame):
+        nonlocal stopping
+        stopping = True
+
+    signal.signal(signal.SIGTERM, request_stop)
     store = Store(Path(os.environ.get('MODELFORGE_STATE_DIR', '.modelforge')).resolve())
     repo = Path.cwd()
     cfg = config()
@@ -252,7 +260,7 @@ def main():
                 reason = failure_message(exc)
                 LOG.error('Benchmark initialization failed: %s', reason)
                 store.write("INSERT OR REPLACE INTO system VALUES ('bootstrap_error', ?)", reason)
-        while True:
+        while not stopping:
             if not process_one(store, repo, cfg):
                 time.sleep(1)
 
