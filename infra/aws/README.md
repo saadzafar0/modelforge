@@ -1,36 +1,48 @@
 # Deploy ModelForge on EC2
 
-GitHub Actions builds and smoke-tests the stack, then pushes the verified
-backend and frontend images to Docker Hub. The Actions repository variable
-`DOCKERHUB_USERNAME` selects the Docker Hub namespace. The Actions secret
-`DOCKERHUB_TOKEN` holds a Docker Hub access token with write permission.
+The Platform CI workflow checks Python and Next.js, then builds and smoke-tests
+the Compose stack. On a push to `main` or a manual run on `main`, it publishes
+the two verified images to Docker Hub with the full commit SHA and deploys them
+over SSH. The API and worker use the same backend image and share the state
+volume. The frontend and Prometheus run on the same EC2 host.
 
-Run the stack on one x86-64 Linux EC2 instance with Docker Compose and
-persistent EBS storage. Start with 4 GiB of RAM for the API and CPU worker.
-Check out the commit you want to deploy, copy `.env.example` to `.env`, and
-set the DagsHub token and username. Add the Docker Hub namespace and full
-commit SHA of the successful CI run:
+## GitHub Actions settings
 
-```dotenv
-DOCKERHUB_USERNAME=<docker-hub-namespace>
-MODELFORGE_IMAGE_REVISION=<full-git-commit-sha>
-```
+In the GitHub repository, open **Settings → Secrets and variables → Actions**.
 
-For a private Docker Hub repository, authenticate the EC2 Docker client with
-a Docker Hub token that has read access. From the repository root, run:
+| Actions variable | Value |
+| --- | --- |
+| `DOCKERHUB_USERNAME` | Docker Hub namespace containing the `modelforge` repository. |
+| `EC2_HOST` | Stable EC2 public IP or DNS name, for example `3.26.156.110` if still assigned to this instance. |
+| `EC2_SSH_USER` | Optional. Defaults to `ubuntu`. Set it if your AMI uses a different user. |
+| `EC2_SSH_KNOWN_HOSTS` | Verified OpenSSH known_hosts line for the exact host in `EC2_HOST`, e.g. `3.26.156.110 ssh-ed25519 AAAA…`. Use the full public key line, not the SHA256 fingerprint. Verify the key via a trusted EC2 session before saving it. |
+| `MLFLOW_TRACKING_USERNAME` | DagsHub username for the account that owns the token below. |
+
+| Actions secret | Value |
+| --- | --- |
+| `DOCKERHUB_TOKEN` | Docker Hub access token with write access to the `modelforge` repository. |
+| `EC2_SSH_PRIVATE_KEY` | Full multiline private key for the deployment user, including its header and footer. Use a dedicated deployment key whose public key is authorized on the EC2 host. The unattended workflow needs a key without a passphrase. |
+| `MODELFORGE_DAGSHUB_TOKEN` | DagsHub token for the configured account, with access to the project's DVC and MLflow resources. Training and dataset versioning require write access. |
+
+The workflow writes a private `.env` on EC2. It sets
+`MODELFORGE_IMAGE_REVISION` from the CI run and enables benchmark bootstrap.
+The existing Compose configuration supplies the API URL and port defaults.
+
+## Prepare EC2
+
+Use one x86-64 Linux EC2 instance with Docker Engine, Docker Compose v2
+supporting `!reset` and `up --wait`, and curl. Start with 4 GiB of RAM for
+the API and CPU worker. Make Docker available to the deployment user and keep
+Docker's data directory on persistent EBS storage. The EC2 SSH port must be
+reachable from the GitHub Actions runner. If the Docker Hub repository is
+private, run `docker login` on EC2 as the deployment user with a read-only
+token before the first deployment.
+
+The workflow creates `~/modelforge` and checks the frontend proxy, Prometheus,
+and the API's model readiness. The service ports bind to loopback. For a
+private demo, open an SSH tunnel from your computer and visit
+`http://localhost:3000`:
 
 ```bash
-docker compose -f docker-compose.yml -f infra/aws/compose.images.yml pull
-docker compose -f docker-compose.yml -f infra/aws/compose.images.yml up -d --no-build
+ssh -N -L 3000:127.0.0.1:3000 ubuntu@<EC2_HOST>
 ```
-
-Keep Docker's data directory on persistent EBS storage for the SQLite state,
-model cache, and Prometheus data. Use an SSH tunnel to local port 3000 for
-the first private demo. For public access, put a reverse proxy with HTTPS
-and sign-in in front of Next.js. The backend and Prometheus ports are bound
-to loopback. Check the backend at `http://127.0.0.1:8000/health` after the
-worker restores the benchmark model.
-
-Provision EC2 only after an authenticated AWS CLI profile passes
-`aws sts get-caller-identity`. For AWS Academy, use the temporary credentials
-from the active Learner Lab session.
